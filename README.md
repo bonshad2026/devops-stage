@@ -35,8 +35,11 @@ its own repository's default `GITHUB_TOKEN` does not grant cross-repository acce
 The workflow validates the inputs and overrides that project's version in the
 runner's copy of `deploy.lock.json`. Other apps retain their pinned versions.
 It downloads the releases, verifies checksums, packages them, and deploys on
-port 80. It does not commit or push version changes: update the checked-in lock
-separately to keep future deployments from reverting to an older pin.
+port 80. After Liara deployment succeeds, the workflow commits and pushes
+`deploy.lock.json` to main using its `GITHUB_TOKEN`, so future deployments retain
+the deployed versions. Failed deployments do not update the checked-in pins;
+deploying an already-pinned version creates no commit. A persistence push failure
+fails the workflow visibly even though the Liara deployment has completed.
 
 Deploying restarts all apps in this shared container. The existing creator disk
 is mounted at /data/creator. No app data or secrets belong in the source archive.
