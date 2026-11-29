@@ -18,10 +18,25 @@ node_modules. Docker extracts that archive and restores ffmpeg permissions.
 
 ## Deploy
 
-Edit `deploy.lock.json` to choose release versions. Push from your terminal,
-then use Actions > deploy > Run workflow > main. There are no app/version inputs.
-The workflow downloads all pinned releases, verifies checksums, packages them,
-and deploys on port 80. It does not commit or push version changes.
+Use Actions > deploy > Run workflow > main with `project` (for example,
+`content-creator`) and `version` (for example, `0.1.5` or `v0.1.5`).
+Another repository can trigger the same deployment with a `repository_dispatch`
+event of type `release` and `client_payload.project` / `client_payload.version`:
+
+```sh
+gh api --method POST repos/bonshad2026/devops-stage/dispatches \
+  --input - <<'JSON'
+{"event_type":"release","client_payload":{"project":"content-creator","version":"0.1.5"}}
+JSON
+```
+
+The caller needs a token authorized to dispatch events to this repository;
+its own repository's default `GITHUB_TOKEN` does not grant cross-repository access.
+The workflow validates the inputs and overrides that project's version in the
+runner's copy of `deploy.lock.json`. Other apps retain their pinned versions.
+It downloads the releases, verifies checksums, packages them, and deploys on
+port 80. It does not commit or push version changes: update the checked-in lock
+separately to keep future deployments from reverting to an older pin.
 
 Deploying restarts all apps in this shared container. The existing creator disk
 is mounted at /data/creator. No app data or secrets belong in the source archive.
