@@ -1,0 +1,24 @@
+{
+  "source_repo": "bonshad2026/zaban",
+  "artifact": "zaban-*",
+  "runtime": "python",
+  "route": "/zaban",
+  "port": 3002,
+  "data_dir": "/tmp",
+  "entry": "zaban.main:app",
+  "env_prefix": "ZABAN__",
+  "migrate_unprefixed": false,
+  "required_env": ["ENVIRONMENT", "DATABASE_URL", "SECRET_KEY", "BASE_URL", "ADMIN_PASSWORD"],
+  "env_allowlist": [
+    "ENVIRONMENT",
+    "DATABASE_URL",
+    "SECRET_KEY",
+    "BASE_URL",
+    "ADMIN_PASSWORD",
+    "OTP_TTL_SECONDS",
+    "SESSION_TOKEN_TTL",
+    "WEB_SESSION_TTL",
+    "CONVERSATION_ALLOWED_ORIGINS"
+  ],
+  "strip_prefix": true
+}

@@ -12,7 +12,8 @@ for (const name of await readdir(join(root, 'apps'))) {
   try { config = JSON.parse(await readFile(configPath, 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') continue; throw error; }
   if (!/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(config.route)
-      || !Number.isInteger(config.port) || config.port < 1024 || config.port > 65535) {
+      || !Number.isInteger(config.port) || config.port < 1024 || config.port > 65535
+      || !['node', 'python'].includes(config.runtime || 'node')) {
     throw Error('Invalid route or port for ' + name);
   }
   if (apps.some(app => app.port === config.port || app.route === config.route)) throw Error('Duplicate route or port: ' + name);
@@ -59,7 +60,14 @@ function runApp(app) {
     const value = process.env[(app.env_prefix || '') + key];
     if (value !== undefined) env[key] = value;
   }
-  const child = spawn(process.execPath, [app.entry || 'server.js'], { cwd: app.dir, env, stdio: 'inherit' });
+  for (const key of app.required_env || []) {
+    if (!process.env[(app.env_prefix || '') + key]) throw Error('Missing required environment variable for ' + app.name + ': ' + key);
+  }
+  const command = app.runtime === 'python' ? 'python3.13' : process.execPath;
+  const args = app.runtime === 'python'
+    ? ['-m', 'uvicorn', app.entry, '--host', '127.0.0.1', '--port', String(app.port)]
+    : [app.entry || 'server.js'];
+  const child = spawn(command, args, { cwd: app.dir, env, stdio: 'inherit' });
   children.add(child);
   child.on('error', error => console.error('[' + app.name + '] spawn failed: ' + error.code));
   child.on('close', () => { children.delete(child); if (!stopping) setTimeout(() => runApp(app), 2000); });

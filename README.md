@@ -46,13 +46,33 @@ is mounted at /data/creator. No app data or secrets belong in the source archive
 
 ## Adding an app
 
-1. Add apps/<name>/app.json with source_repo, artifact, route, port, data_dir, disk,
-   entry, env_prefix, env_allowlist, and strip_prefix.
-2. Add the pinned version to deploy.lock.json and its persistent disk mount to liara.json.
-3. Deploy manually. A dashboard link and Nginx route are generated automatically.
+1. Add apps/<name>/app.json with the source repository, artifact pattern, route, port,
+   runtime, entry, environment prefix and allowlist. Configure a disk when needed.
+2. Publish the first release and deploy it manually or by dispatch. A successful first
+   deployment adds its version to deploy.lock.json; other deployments omit it until then.
+3. A dashboard link and Nginx route are generated automatically.
 
 Routes use a path such as /creator. With strip_prefix:false, the full path is
 forwarded; otherwise the route prefix is stripped. App route and port must be unique.
+
+### Zaban
+
+Zaban uses Python 3.13, port 3002 and `/zaban/`. Before its first deployment, provision a
+persistent PostgreSQL database and set these Liara environment variables on `bstage`:
+
+- `ZABAN__ENVIRONMENT=production`
+- `ZABAN__DATABASE_URL`: PostgreSQL URL using the `postgresql+psycopg` driver.
+- `ZABAN__SECRET_KEY`: a stable, long random secret.
+- `ZABAN__ADMIN_PASSWORD`: a strong administrator password.
+- `ZABAN__BASE_URL`: the full public HTTPS URL ending in `/zaban`.
+
+Optional variables are listed in `apps/zaban/app.json`. Configure Zaban's own prefixed values;
+they are never copied from another application's unprefixed settings. Use a separate database
+and back it up independently. Service keys and prices are configured in Zaban's admin panel.
+If the Zaban repository is private, the deploy workflow's token must be able to read its releases.
+
+Publish the first Zaban release before dispatching it. A failed deployment does not persist the
+new version; a successful first deployment adds Zaban to the lock file.
 
 ## Rollback
 

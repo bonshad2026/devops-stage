@@ -10,7 +10,6 @@ if (!version || !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+
 }
 const lockPath = 'deploy.lock.json';
 const lock = JSON.parse(await readFile(lockPath, 'utf8'));
-if (!Object.hasOwn(lock, project)) throw Error('Unknown project: ' + project);
 await access(`apps/${project}/app.json`);
 lock[project] = version;
 await writeFile(lockPath, JSON.stringify(lock, null, 2) + '\n');
