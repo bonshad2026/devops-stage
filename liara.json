@@ -9,6 +9,10 @@
     {
       "name": "creator",
       "mountTo": "/data/creator"
+    },
+    {
+      "name": "zaban",
+      "mountTo": "/data/zaban"
     }
   ]
 }

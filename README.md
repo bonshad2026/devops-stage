@@ -57,18 +57,20 @@ forwarded; otherwise the route prefix is stripped. App route and port must be un
 
 ### Zaban
 
-Zaban uses Python 3.13, port 3002 and `/zaban/`. Before its first deployment, provision a
-persistent PostgreSQL database and set these Liara environment variables on `bstage`:
+Zaban uses Python 3.13, port 3002 and `/zaban/`. Before deploying this configuration, create
+the persistent `zaban` disk in Liara and mount it at `/data/zaban`. Keep the existing `creator`
+disk. Set these Liara environment variables on `bstage`:
 
 - `ZABAN__ENVIRONMENT=production`
-- `ZABAN__DATABASE_URL`: PostgreSQL URL using the `postgresql+psycopg` driver.
+- `ZABAN__DATABASE_URL=sqlite:////data/zaban/zaban.db`
 - `ZABAN__SECRET_KEY`: a stable, long random secret.
 - `ZABAN__ADMIN_PASSWORD`: a strong administrator password.
 - `ZABAN__BASE_URL`: the full public HTTPS URL ending in `/zaban`.
 
 Optional variables are listed in `apps/zaban/app.json`. Configure Zaban's own prefixed values;
-they are never copied from another application's unprefixed settings. Use a separate database
-and back it up independently. Service keys and prices are configured in Zaban's admin panel.
+they are never copied from another application's unprefixed settings. Back up the SQLite database
+independently using SQLite's backup API or while the application is stopped. Run only one Zaban
+process against this database. Service keys and prices are configured in Zaban's admin panel.
 If the Zaban repository is private, the deploy workflow's token must be able to read its releases.
 
 Publish the first Zaban release before dispatching it. A failed deployment does not persist the
