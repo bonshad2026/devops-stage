@@ -115,9 +115,17 @@ Create the persistent `cafe` disk in Liara before deploying and set these variab
   them the container refuses to start.
 - `CAFE__TENANT_SECRETS_KEY`: the original cafe key from the standalone app, only when the exported
   encrypted messaging settings must stay readable. Without it the container generates its own key
-  and the owner re-saves the Kavenegar key in `/cafe/admin`.
-- Optional: `CAFE__STORAGE_SIGNING_KEY`, `CAFE__KAVENEGAR_API_KEY`, `CAFE__GAPGPT_API_KEY`,
-  `CAFE__LOG_LEVEL`.
+  and the exported Kavenegar key can never be decrypted.
+- `CAFE__KAVENEGAR_API_KEY`: the plain Kavenegar key. The exported settings carry that key encrypted
+  with the standalone app's secret, so without this variable (or the original
+  `CAFE__TENANT_SECRETS_KEY`) phone-code sign-in and OTP fail with "SMS is not set up yet". When it
+  is set, the container stores it re-encrypted with its own key and sends through the provider
+  directly; `CAFE__KAVENEGAR_OTP_TEMPLATE` defaults to the template recorded in the export
+  (`verifycode`), and `CAFE__KAVENEGAR_SENDER` stays empty unless set.
+- Optional: `CAFE__STORAGE_SIGNING_KEY`, `CAFE__GAPGPT_API_KEY`, `CAFE__LOG_LEVEL`.
+
+The owner account is created as a platform admin, so `/cafe/admin` → Platform → Messaging works: the
+same Kavenegar key can be saved there instead of through the environment.
 
 Enamad domain verification and the trust seal come from the site settings, which the owner re-saves
 in the live panel; the exported snapshot predates both.

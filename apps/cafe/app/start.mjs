@@ -32,7 +32,16 @@ const pgModule = await import('pg');
 const pg = pgModule.default;
 const { splitStatements } = pgModule;
 const { hash: argonHash } = await import('@node-rs/argon2');
-const { encryptSecret } = await import('./apps/api/dist/common/crypto.js');
+const { decryptSecret, encryptSecret } = await import('./apps/api/dist/common/crypto.js');
+
+/** The plain value of a stored secret, or null when this container's key cannot decrypt it. */
+const decryptSecretValue = (value) => {
+  try {
+    return decryptSecret(value, process.env.TENANT_SECRETS_KEY);
+  } catch {
+    return null;
+  }
+};
 
 const sqliteUrl = (name) => `postgres://sqlite:sqlite@sqlite/${name}`;
 const control = new pg.Pool({ connectionString: sqliteUrl(config.controlDb) });
@@ -66,8 +75,16 @@ async function markMigrations(pool, directory) {
 
 async function ensureOwner() {
   const email = String(config.ownerEmail).trim().toLowerCase();
-  const existing = await control.query('SELECT id FROM users WHERE email = $1', [email]);
-  if (existing.rows[0]) return existing.rows[0].id;
+  const existing = await control.query('SELECT id, is_platform_admin FROM users WHERE email = $1', [email]);
+  if (existing.rows[0]) {
+    // This is a single-site deployment: the owner account is the operator, and the admin panel's
+    // Platform section (Messaging, payments) only opens for platform admins.
+    if (!existing.rows[0].is_platform_admin) {
+      await control.query('UPDATE users SET is_platform_admin = true WHERE id = $1', [existing.rows[0].id]);
+      log(`granted platform admin to ${email}`);
+    }
+    return existing.rows[0].id;
+  }
 
   let password = config.ownerPassword;
   if (!password) {
@@ -78,7 +95,7 @@ async function ensureOwner() {
   const passwordHash = await argonHash(password, { algorithm: 2 });
   const created = await control.query(
     `INSERT INTO users (email, password_hash, display_name, is_platform_admin)
-     VALUES ($1, $2, 'Owner', false) RETURNING id`,
+     VALUES ($1, $2, 'Owner', true) RETURNING id`,
     [email, passwordHash],
   );
   return created.rows[0].id;
@@ -120,21 +137,57 @@ async function ensureControlRecords() {
 }
 
 async function seedControlSettings() {
-  const messagingPath = join(config.restoreDir, 'messaging.json');
-  if (existsSync(messagingPath)) {
-    const messaging = JSON.parse(read(messagingPath));
-    await control.query(
-      `INSERT INTO app_settings (key, value) VALUES ('messaging', $1)
-       ON CONFLICT (key) DO NOTHING`,
-      [messaging],
-    );
-  }
+  await seedMessagingSettings();
   await control.query(
     `INSERT INTO app_settings (key, value)
      VALUES ('delivery_initial_import', $1)
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [{ state: 'complete', slug: config.slug }],
   );
+}
+
+/**
+ * Seeds the messaging settings and repairs the exported Kavenegar secret.
+ *
+ * The export carries a Kavenegar API key encrypted with the standalone app's key. This container
+ * generates its own key, so that value can no longer be decrypted: the OTP sender fails with "SMS
+ * is not set up yet" and the Platform → Messaging page answers 500. Re-encrypt the value with this
+ * container's key when CAFE__KAVENEGAR_API_KEY provides the plain key, and otherwise clear the
+ * stale value so the panel loads and the key can be saved there.
+ */
+async function seedMessagingSettings() {
+  const messagingPath = join(config.restoreDir, 'messaging.json');
+  if (!existsSync(messagingPath)) return;
+
+  const exported = JSON.parse(read(messagingPath));
+  const stored = await control.query("SELECT value FROM app_settings WHERE key = 'messaging'");
+  let current = stored.rows[0]?.value ?? exported;
+  if (!stored.rows[0]) {
+    await control.query(
+      `INSERT INTO app_settings (key, value) VALUES ('messaging', $1)
+       ON CONFLICT (key) DO NOTHING`,
+      [exported],
+    );
+    // A boot that just seeded the export still needs the repair below: the exported secret belongs
+    // to the standalone app's key, never to this container's key.
+  }
+
+  const storedKey = current?.sms?.apiKey ?? '';
+  const plain = decryptSecretValue(storedKey);
+  const key = config.smsApiKey;
+  // Nothing to do when the stored value already matches the configured key, and when there is no
+  // configured key but the stored value decrypts.
+  if (key ? plain === key : storedKey === '' || plain !== null) return;
+
+  const sms = { ...current.sms, apiKey: key ? encryptSecret(key, process.env.TENANT_SECRETS_KEY) : '', enabled: Boolean(key) };
+  await control.query(
+    `INSERT INTO app_settings (key, value) VALUES ('messaging', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [{ ...current, sms }],
+  );
+  log(key
+    ? 'stored the configured Kavenegar key in the messaging settings'
+    : 'cleared the exported messaging secret this container cannot decrypt; save the Kavenegar key in the admin panel');
 }
 
 async function clearTenantTables() {

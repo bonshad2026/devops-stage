@@ -428,6 +428,10 @@ function inferAliasType(sql, column, tables, schema) {
   if (expression.includes('->>')) return 'TEXT';
   if (expression.includes('->') || expression.includes('jsonb_')) return 'JSON_TEXT';
   if (/\b(count|sum|avg)\s*\(/i.test(expression)) return 'INTEGER';
+  // Boolean expressions must not inherit the type of the column they test: `verified_at IS NOT
+  // NULL AS verified` is a boolean, and `x = $1 AS matches` is a boolean too.
+  if (/\bIS\s+(?:NOT\s+)?(?:NULL|TRUE|FALSE|DISTINCT\s+FROM)\b/i.test(expression)) return 'BOOL_INT';
+  if (/(?:<>|!=|<=|>=|=|<|>)/.test(expression)) return 'BOOL_INT';
   for (const table of tables) {
     for (const [field, fieldType] of schema.get(table) ?? []) {
       if (new RegExp(`\\b${String(field).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}\\b`, 'i').test(expression)) return fieldType;

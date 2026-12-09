@@ -107,6 +107,10 @@ await run(tenant.pool, 'array_position order', 'SELECT id, data FROM collection_
 await run(tenant.pool, 'distinct', 'SELECT DISTINCT slug FROM pages WHERE slug IS NOT NULL');
 await run(tenant.pool, 'case when update', 'UPDATE customers SET failed_logins = failed_logins + 1, locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + make_interval(mins => $3) ELSE locked_until END WHERE id = $1', [uuid, 5, 15]);
 await run(tenant.pool, 'customers insert as alias', "INSERT INTO customers AS c (phone, name, kind, verified_at, last_login_at) VALUES ($1, '', $2, now(), now()) RETURNING id", ['0912', 'walkin']);
+// The compiled signup path returns a qualified list: `... RETURNING c.id, ..., c.x IS NOT NULL AS y`.
+await run(tenant.pool, 'customers signup returning alias columns', "INSERT INTO customers AS c (phone, name, password_hash, kind, organization, verified_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() ELSE NULL END) RETURNING c.id, c.name, c.phone, c.email, c.password_hash IS NOT NULL AS has_password, c.kind, c.organization, c.addresses, c.verified_at IS NOT NULL AS verified", ['0913', 'Ali', null, 'shop', '', true]);
+// Statement-level guard: qualifiers may appear in nested calls too.
+await run(tenant.pool, 'update returning qualified column', "UPDATE customers SET name = $2 RETURNING c.id, c.name", [uuid, 'Ali']);
 
 // --- helper semantics -----------------------------------------------------
 const checks = [

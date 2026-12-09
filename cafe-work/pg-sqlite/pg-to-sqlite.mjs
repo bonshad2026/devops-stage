@@ -241,9 +241,21 @@ function rewriteOperators(code) {
   out = out.replace(/\bGREATEST\s*\(/gi, 'max(');
   out = out.replace(/\btrue\b/gi, '1');
   out = out.replace(/\bfalse\b/gi, '0');
-  // `INSERT INTO t AS alias (...)`: SQLite has no target alias, and RETURNING never uses it.
-  out = out.replace(/\bINSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_.]*)\s+AS\s+[A-Za-z_][A-Za-z0-9_]*\s*\(/gi, 'INSERT INTO $1 (');
+  // `INSERT INTO t AS alias (...)`: SQLite has no target alias, so drop it. The statement's own
+  // RETURNING list may still qualify its columns through that alias (`RETURNING c.id`), which
+  // SQLite rejects because RETURNING accepts bare column names only.
+  out = out.replace(/\bINSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_.]*)\s+AS\s+[A-Za-z_][A-Za-z0-9_]*\b/gi, 'INSERT INTO $1');
+  const returning = /\bRETURNING\b/i.exec(out);
+  if (returning) {
+    const head = out.slice(0, returning.index + returning[0].length);
+    out = head + unqualifyColumnReferences(out.slice(returning.index + returning[0].length));
+  }
   return out;
+}
+
+/** `c.id, c.name` -> `id, name` for a RETURNING list; string sentinels and EXCLUDED.x survive. */
+function unqualifyColumnReferences(list) {
+  return list.replace(/(^|[^A-Za-z0-9_."'])([A-Za-z_][A-Za-z0-9_]*)\.(?=[A-Za-z_"])/g, '$1');
 }
 
 /** Rewrites `A || jsonb_build_object(...)` into `jsonb_concat(A, jsonb_build_object(...))`. */

@@ -60,6 +60,12 @@ export function loadConfig(appRoot) {
   const publicUrl = (env.PUBLIC_URL || '').replace(/\/+$/, '');
   const publicOrigin = publicUrl ? new URL(publicUrl).origin : null;
 
+  // The exported panel messaging settings carry a Kavenegar key encrypted with the standalone app's
+  // key. When a plain key is provided we send through the provider directly; otherwise the panel
+  // settings decide, and start.mjs repairs the undecryptable exported value at boot.
+  const messagingPath = join(restoreDir, 'messaging.json');
+  const exportedMessaging = existsSync(messagingPath) ? JSON.parse(readFileSync(messagingPath, 'utf8')) : null;
+
   // The compiled API reads these; the SQLite driver translates the PostgreSQL SQL it emits.
   Object.assign(env, {
     NODE_ENV: env.NODE_ENV || 'production',
@@ -79,7 +85,11 @@ export function loadConfig(appRoot) {
     COOKIE_SECURE: env.COOKIE_SECURE || ((publicUrl || '').startsWith('http://') ? 'false' : 'true'),
     TRUST_PROXY: 'loopback',
     EMAIL_PROVIDER: 'panel',
-    SMS_PROVIDER: 'panel',
+    SMS_PROVIDER: env.KAVENEGAR_API_KEY ? 'kavenegar' : 'panel',
+    // The exported template name ("verifycode") differs from the compiled default ("verify"), so
+    // fall back to whatever the export used before sending an OTP through the provider.
+    KAVENEGAR_OTP_TEMPLATE: env.KAVENEGAR_OTP_TEMPLATE || exportedMessaging?.sms?.otpTemplate || undefined,
+    KAVENEGAR_SENDER: env.KAVENEGAR_SENDER || exportedMessaging?.sms?.sender || undefined,
     CELL_SLUG: SLUG,
     LOG_LEVEL: env.LOG_LEVEL || 'info',
     PORT: String(apiPort),
