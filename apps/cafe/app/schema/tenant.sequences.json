@@ -1,0 +1,22 @@
+[
+  {
+    "sequence": "audit_events_id_seq",
+    "table": "audit_events",
+    "column": "id"
+  },
+  {
+    "sequence": "case_events_id_seq",
+    "table": "case_events",
+    "column": "id"
+  },
+  {
+    "sequence": "lead_number_seq",
+    "table": "leads",
+    "column": "number"
+  },
+  {
+    "sequence": "page_versions_id_seq",
+    "table": "page_versions",
+    "column": "id"
+  }
+]

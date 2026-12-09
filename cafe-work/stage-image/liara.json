@@ -1,0 +1,22 @@
+{
+  "app": "bstage",
+  "platform": "docker",
+  "port": 80,
+  "build": {
+    "location": "iran"
+  },
+  "disks": [
+    {
+      "name": "creator",
+      "mountTo": "/data/creator"
+    },
+    {
+      "name": "zaban",
+      "mountTo": "/data/zaban"
+    },
+    {
+      "name": "cafe",
+      "mountTo": "/data/cafe"
+    }
+  ]
+}

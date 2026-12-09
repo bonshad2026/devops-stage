@@ -1,0 +1,74 @@
+{
+  "title": "Cafe Mohammad",
+  "source": "local",
+  "route": "/cafe",
+  "port": 3003,
+  "runtime": "node",
+  "entry": "start.mjs",
+  "data_dir": "/data/cafe",
+  "disk": "cafe",
+  "health": "/health",
+  "strip_prefix": false,
+  "env_prefix": "CAFE__",
+  "migrate_unprefixed": false,
+  "required_env": [
+    "PUBLIC_URL",
+    "OWNER_EMAIL",
+    "OWNER_PASSWORD"
+  ],
+  "env_allowlist": [
+    "PUBLIC_URL",
+    "OWNER_EMAIL",
+    "OWNER_PASSWORD",
+    "TENANT_SECRETS_KEY",
+    "STORAGE_SIGNING_KEY",
+    "KAVENEGAR_API_KEY",
+    "KAVENEGAR_OTP_TEMPLATE",
+    "KAVENEGAR_SENDER",
+    "GAPGPT_API_KEY",
+    "GAPGPT_BASE_URL",
+    "LOG_LEVEL",
+    "CAFE_API_PORT",
+    "COOKIE_SECURE",
+    "SESSION_TTL_HOURS",
+    "UPLOAD_MAX_BYTES"
+  ],
+  "extra_routes": [
+    {
+      "prefix": "/api",
+      "description": "Site API and health endpoint"
+    },
+    {
+      "prefix": "/files",
+      "description": "Uploaded site files"
+    },
+    {
+      "prefix": "/downloads",
+      "description": "APK and download pages the site owns"
+    },
+    {
+      "exact": "/health",
+      "description": "Container health endpoint"
+    },
+    {
+      "exact": "/sitemap.xml",
+      "description": "Live sitemap for the deployment origin"
+    },
+    {
+      "exact": "/robots.txt",
+      "description": "Shared-origin robots.txt pointing at the cafe sitemap"
+    },
+    {
+      "exact": "/apple-touch-icon.png",
+      "description": "iPhone home-screen icon"
+    },
+    {
+      "exact": "/kvn-push-sw.js",
+      "description": "Kavenegar push service worker"
+    },
+    {
+      "regex": "^/[0-9]+\\.txt$",
+      "description": "Domain ownership verification files"
+    }
+  ]
+}

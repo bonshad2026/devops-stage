@@ -1,0 +1,1 @@
+{"sms": {"apiKey": "kmx6juhruJ0O7ZQD.5f72J/hQbMtACwsjYXeMHA==.j+g69SWn4a2iRjWoFaouSs9acsMvBajXf1pSUcOC3hOmRAcdkYXRT0Bx9gbpCJ1k3Nf0raJGSJ1+LbhQ/cj7mLEQuGXesgjpwioUtUVYUrC3JUcZUB+/AQ==", "sender": "", "enabled": true, "otpTemplate": "verifycode"}, "email": {"from": "", "enabled": false, "smtpUrl": ""}}

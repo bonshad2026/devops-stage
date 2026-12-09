@@ -1,0 +1,19 @@
+# App payloads travel through release archives or the Docker build context; source control keeps
+# only what the deploy workflow stages. The cafe payload in apps/cafe/app is prepared locally and
+# committed without its node_modules (apps/cafe/app/production-deps.tar.gz carries them), and the
+# scratch trees below are build and test output, never inputs.
+apps/cafe/app/node_modules/
+cafe-work/app/
+cafe-work/app2/app/node_modules/
+cafe-work/.workflow-check/
+cafe-work/build-data/
+cafe-work/release-test/
+cafe-work/stage-check/
+cafe-work/stage-data/
+cafe-work/stage-data*/
+cafe-work/stage-image/overlay-test/
+cafe-work/stage-image/apps/
+cafe-work/stage-image/data/
+cafe-work/stage-image/*.tar.gz
+cafe-work/testdata/
+cafe-work/web-build/

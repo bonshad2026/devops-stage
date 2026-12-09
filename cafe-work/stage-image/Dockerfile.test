@@ -1,0 +1,22 @@
+# Local test image for the three-app bstage container.
+#
+# This mirrors the repository Dockerfile, but it takes the Debian packages, the Python runtime and
+# the Zaban dependencies from images that already exist on this machine: this network cannot reach
+# deb.debian.org or pypi.org, so a clean `docker build` of the real Dockerfile cannot finish here.
+FROM bstage:nginx-apps
+COPY --from=docker-mirror.liara.ir/library/python:3.13-slim-bookworm /usr/local /usr/local
+COPY --from=zaban-app:latest /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
+WORKDIR /stage
+COPY launcher.mjs index.html ./
+COPY apps ./apps
+RUN set -eu; \
+    for app in /stage/apps/*/app; do \
+      if [ -f "$app/production-deps.tar.gz" ]; then \
+        tar -xzf "$app/production-deps.tar.gz" -C "$app"; rm "$app/production-deps.tar.gz"; \
+      elif [ -f "$app/pyproject.toml" ]; then \
+        cp -R "$app/src/." /usr/local/lib/python3.13/site-packages/; \
+      else echo "Unsupported application package: $app" >&2; exit 1; fi; \
+    done; \
+    find /stage/apps -type f -name ffmpeg -exec chmod +x {} +
+EXPOSE 80
+CMD ["node", "/stage/launcher.mjs"]

@@ -9,8 +9,8 @@ on:
         required: true
         type: string
       version:
-        description: Release version (with or without leading v)
-        required: true
+        description: Release version (with or without leading v); leave empty for source-local apps
+        required: false
         type: string
   repository_dispatch:
     types: [release]
@@ -36,25 +36,41 @@ jobs:
           DEPLOY_VERSION: ${{ inputs.version || github.event.client_payload.version }}
         run: node scripts/select-release.mjs
 
-      - name: Stage every app at its pinned version
+      - name: Stage every app
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p stage/apps
-          jq -r 'to_entries[] | "\(.key) \(.value)"' deploy.lock.json |
-          while read -r app ver; do
-            cfg="apps/$app/app.json"
-            repo=$(jq -r .source_repo "$cfg")
-            pattern=$(jq -r .artifact "$cfg")
+          for cfg in apps/*/app.json; do
+            app=$(basename "$(dirname "$cfg")")
+            repo=$(jq -r '.source_repo // ""' "$cfg")
             runtime=$(jq -r '.runtime // "node"' "$cfg")
-            echo "staging $app $ver from $repo"
             mkdir -p "stage/apps/$app/app"
-            gh release download "v$ver" --repo "$repo" --dir "/tmp/art-$app" --pattern "$pattern"
-            (cd "/tmp/art-$app" && sha256sum -c *.sha256)
-            tar -xzf "/tmp/art-$app/"*.tar.gz -C "stage/apps/$app/app"
+            if [ -n "$repo" ]; then
+              ver=$(jq -r --arg app "$app" '.[$app] // ""' deploy.lock.json)
+              if [ -z "$ver" ]; then
+                echo "$app is release-backed but has no version in deploy.lock.json" >&2
+                exit 1
+              fi
+              pattern=$(jq -r .artifact "$cfg")
+              echo "staging $app $ver from $repo"
+              gh release download "v$ver" --repo "$repo" --dir "/tmp/art-$app" --pattern "$pattern"
+              (cd "/tmp/art-$app" && sha256sum -c *.sha256)
+              tar -xzf "/tmp/art-$app/"*.tar.gz -C "stage/apps/$app/app"
+            else
+              # Source-local apps (cafe) ship their prepared payload in this repository, because
+              # they have no release repository to download from.
+              echo "staging $app from apps/$app"
+              cp -R "apps/$app/app/." "stage/apps/$app/app/"
+            fi
             if [ "$runtime" = node ]; then
-              (cd "stage/apps/$app/app" && tar -czf production-deps.tar.gz node_modules && rm -rf node_modules)
+              if [ -d "stage/apps/$app/app/node_modules" ]; then
+                (cd "stage/apps/$app/app" && tar -czf production-deps.tar.gz node_modules && rm -rf node_modules)
+              elif [ ! -f "stage/apps/$app/app/production-deps.tar.gz" ]; then
+                echo "$app ships neither node_modules nor production-deps.tar.gz" >&2
+                exit 1
+              fi
             elif [ "$runtime" != python ]; then
               echo "Unsupported runtime: $runtime" >&2
               exit 1

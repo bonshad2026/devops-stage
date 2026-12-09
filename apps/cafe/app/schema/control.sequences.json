@@ -1,0 +1,7 @@
+[
+  {
+    "sequence": "audit_events_id_seq",
+    "table": "audit_events",
+    "column": "id"
+  }
+]

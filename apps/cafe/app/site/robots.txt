@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin
+Disallow: /checkout
+Disallow: /cart
+Sitemap: http://sb-site-url.invalid/cafe/sitemap.xml
